@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Календарь</title>
+<style>
+:root{
+  --bg:#f5f2ea; --card:#ffffff; --ink:#1d2433; --muted:#6b7385; --line:#ddd7c9;
+  --accent:#3f6fd8; --accent-soft:rgba(63,111,216,.16);
+  --ok:#1f9d55; --ok-soft:rgba(31,157,85,.18); --ok-soft2:rgba(31,157,85,.32);
+  --bad:#d64545; --bad-soft:rgba(214,69,69,.16);
+  --band1:rgba(63,111,216,.20); --band2:rgba(63,111,216,.38);
+  --rest:rgba(230,140,30,.28); --hl:rgba(245,200,40,.45); --skip:rgba(120,120,120,.14);
+  --we:#c0392b; --btn:#ece7da; --btn-ink:#1d2433;
+  --ch:clamp(26px,3.7vh,40px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181f; --card:#1e222c; --ink:#eef0f5; --muted:#9aa2b4; --line:#343a48;
+    --accent:#7fa2ff; --accent-soft:rgba(127,162,255,.20);
+    --ok:#3ccf7d; --ok-soft:rgba(60,207,125,.18); --ok-soft2:rgba(60,207,125,.34);
+    --bad:#ff6b6b; --bad-soft:rgba(255,107,107,.18);
+    --band1:rgba(127,162,255,.22); --band2:rgba(127,162,255,.42);
+    --rest:rgba(255,170,60,.30); --hl:rgba(245,200,40,.35); --skip:rgba(200,200,200,.10);
+    --we:#ff8a7a; --btn:#2b3140; --btn-ink:#eef0f5;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181f; --card:#1e222c; --ink:#eef0f5; --muted:#9aa2b4; --line:#343a48;
+  --accent:#7fa2ff; --accent-soft:rgba(127,162,255,.20);
+  --ok:#3ccf7d; --ok-soft:rgba(60,207,125,.18); --ok-soft2:rgba(60,207,125,.34);
+  --bad:#ff6b6b; --bad-soft:rgba(255,107,107,.18);
+  --band1:rgba(127,162,255,.22); --band2:rgba(127,162,255,.42);
+  --rest:rgba(255,170,60,.30); --hl:rgba(245,200,40,.35); --skip:rgba(200,200,200,.10);
+  --we:#ff8a7a; --btn:#2b3140; --btn-ink:#eef0f5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{max-width:1100px;margin:0 auto;padding:12px 16px 20px;display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:900px){ .app{grid-template-columns:minmax(320px,420px) 1fr;align-items:start} .side{position:sticky;top:12px} }
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+.score{font-size:14px;color:var(--muted)} .score b{color:var(--ink)}
+select{font:inherit;font-size:14px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.side{display:flex;flex-direction:column;gap:12px}
+.dock{display:flex;flex-direction:column;gap:8px}
+@media (max-width:899px){
+  .app{display:flex;flex-direction:column;gap:12px}
+  .side{display:contents}
+  .cal{order:2}
+  .dock{order:3;position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 10px;
+    border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(0,0,0,.08)}
+  .caption{min-height:2.6em;font-size:16px}
+}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+body[data-status="correct"] .panel{border-color:var(--ok);background:var(--ok-soft)}
+.today{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.today .ring{width:16px;height:16px;border-radius:5px;border:3px solid var(--accent);flex:none}
+.q{font-size:21px;font-weight:650;line-height:1.3}
+.hint{font-size:14px;color:var(--muted)}
+.picked{font-size:16px}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.choices button,.controls button{font:inherit;border:0;border-radius:12px;cursor:pointer;background:var(--btn);color:var(--btn-ink)}
+.choices button{padding:10px 8px;font-size:16px;border:2px solid transparent}
+.choices button.sel{border-color:var(--accent);background:var(--accent-soft)}
+.choices button.ok{border-color:var(--ok);background:var(--ok);color:#fff}
+.choices button.bad{border-color:var(--bad);background:var(--bad-soft)}
+.choices button:disabled{cursor:default}
+.num{display:flex;align-items:center;gap:8px;font-size:18px;flex-wrap:wrap}
+.num input{font:inherit;font-size:22px;width:90px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);text-align:center}
+.num input.ok{border-color:var(--ok)} .num input.bad{border-color:var(--bad)}
+.caption{min-height:2.7em;font-size:17px;line-height:1.35}
+.caption.ok{color:var(--ok);font-weight:700;font-size:22px}
+.countdown{min-height:1.2em;font-size:14px;color:var(--muted)}
+.controls{display:flex;gap:10px}
+.controls button{font-size:17px;padding:12px 14px;flex:1}
+.controls button.main{background:var(--accent);color:#fff;font-weight:700;flex:1.4}
+.controls button:disabled{opacity:.4;cursor:default}
+.dots{display:flex;gap:8px;justify-content:center}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--line);border:2px solid transparent}
+.dot.correct{background:var(--ok)} .dot.wrong{background:var(--bad)} .dot.cur{border-color:var(--ink)}
+
+.cal{display:flex;flex-direction:column;gap:10px}
+.month{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px 10px}
+body[data-status="correct"] .month{border-color:var(--ok)}
+.mtitle{font-weight:700;font-size:16px;text-align:center;margin-bottom:4px;border-radius:8px;padding:2px 0}
+.mtitle.hl{background:var(--hl)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.wdh{font-size:12px;font-weight:700;text-align:center;color:var(--muted);padding:2px 0;border-radius:6px}
+.wdh.we{color:var(--we)} .wdh.hl{background:var(--hl);color:var(--ink)}
+.cell{position:relative;height:var(--ch);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;border:2px solid transparent;user-select:none}
+.cell.we .n{color:var(--we)}
+.cell{scroll-margin-top:12px;scroll-margin-bottom:200px}
+.pickable .cell:not(.empty){cursor:pointer}
+.pickable .cell:not(.empty):hover{background:var(--accent-soft)}
+.cell .b{position:absolute;top:1px;right:3px;font-size:9px;font-weight:700;line-height:1;color:var(--ink);opacity:.85}
+.cell.today{border-color:var(--accent)}
+.cell.given{background:var(--accent-soft);font-weight:700}
+.cell.hl{background:var(--hl)}
+.cell.step{background:var(--ok-soft)}
+.cell.band1{background:var(--band1)} .cell.band2{background:var(--band2)}
+.cell.rest{background:var(--rest)}
+.cell.skip{background:var(--skip)} .cell.skip .n{opacity:.45;text-decoration:line-through}
+.cell.pick{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.cell.bad{border-color:var(--bad);background:var(--bad-soft)}
+.cell.ok{background:var(--ok);border-color:var(--ok);font-weight:700}
+.cell.ok .n,.cell.ok .b{color:#fff}
+</style>
+</head>
+<body data-status="pending">
+<div class="app">
+  <div class="side">
+    <header>
+      <h1>Календарь</h1>
+      <div class="score">Верно: <b id="scoreOk">0</b> из <b id="scoreTotal">0</b></div>
+    </header>
+    <select id="type" aria-label="Тип вопросов"></select>
+    <div class="panel">
+      <div class="today" id="todayLine"></div>
+      <div class="q" id="question"></div>
+      <div id="answerBox"></div>
+    </div>
+    <div class="dock">
+      <div class="caption" id="caption"></div>
+      <div class="countdown" id="countdown"></div>
+      <div class="controls">
+        <button id="back">← Назад</button>
+        <button id="answer" class="main">Ответить</button>
+        <button id="fwd">Вперёд →</button>
+      </div>
+      <div class="dots" id="dots"></div>
+    </div>
+  </div>
+  <div class="cal" id="cal"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const MAX_TASKS = 5;
+
+// ---------- русский язык ----------
+const MN_NOM = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const MN_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MN_PREP = ['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'];
+const WD = ['понедельник','вторник','среда','четверг','пятница','суббота','воскресенье'];
+const WD_SHORT = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const WD_GENPL = ['понедельников','вторников','сред','четвергов','пятниц','суббот','воскресений'];
+const WD_DATPL = ['понедельникам','вторникам','средам','четвергам','пятницам','субботам','воскресеньям'];
+const WD_NEAR = ['ближайший понедельник','ближайший вторник','ближайшую среду','ближайший четверг','ближайшую пятницу','ближайшую субботу','ближайшее воскресенье'];
+const WD_G = ['m','m','f','m','f','f','n'];
+const ORD = {m:['первый','второй','третий','четвёртый'], f:['первая','вторая','третья','четвёртая'], n:['первое','второе','третье','четвёртое']};
+const LAST = {m:'последний', f:'последняя', n:'последнее'};
+const cap1 = s => s[0].toUpperCase() + s.slice(1);
+const pl = (n, one, few, many) => { const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many; if (b > 1 && b < 5) return few; if (b === 1) return one; return many; };
+const nDays = n => `${n} ${pl(n,'день','дня','дней')}`;
+const nWeeks = n => `${n} ${pl(n,'неделя','недели','недель')}`;
+const nWeeksAcc = n => `${n} ${pl(n,'неделю','недели','недель')}`;
+
+// ---------- даты: номер дня ----------
+const DAY = 864e5;
+const dn = (y, m, d) => Math.round(Date.UTC(y, m, d) / DAY);
+const ymd = n => { const t = new Date(n * DAY); return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() }; };
+const wd = n => (new Date(n * DAY).getUTCDay() + 6) % 7;
+const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+const addM = (v, k) => { const t = v.m + k; return { y: v.y + Math.floor(t / 12), m: ((t % 12) + 12) % 12 }; };
+const range = v => { const e = addM(v, 2); return [dn(v.y, v.m, 1), dn(e.y, e.m, dim(e.y, e.m))]; };
+const fmtD = n => { const t = ymd(n); return `${t.d} ${MN_GEN[t.m]}`; };
+const fmtDW = n => `${fmtD(n)}, ${WD[wd(n)]}`;
+const monthDays = (y, m) => { const a = []; for (let d = 1; d <= dim(y, m); d++) a.push(dn(y, m, d)); return a; };
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const sameM = (a, b) => a.y === b.y && a.m === b.m;
+
+function base() {
+  const y = ri(2025, 2027), m = ri(0, 11), d = ri(1, dim(y, m));
+  const view = addM({ y, m }, -1);
+  const [lo, hi] = range(view);
+  return { T: dn(y, m, d), view, lo, hi };
+}
+const visMonths = v => [0, 1, 2].map(i => addM(v, i));
+const monthLabel = (mo, v) => {
+  const ms = visMonths(v); const multiYear = ms[0].y !== ms[2].y;
+  return cap1(MN_NOM[mo.m]) + (multiYear ? ' ' + mo.y : '');
+};
+
+// ---------- общие шаги разбора ----------
+async function countDays(c, from, n, dir, capFn) {
+  const sd = c.sd(n);
+  for (let k = 1; k <= n; k++) {
+    const x = from + dir * k;
+    c.mark(x, 'step'); c.badge(x, (dir > 0 ? '+' : '−') + k);
+    if (capFn) c.cap(capFn(k));
+    await c.wait(sd);
+  }
+}
+async function weekBands(c, from, total) {
+  const W = Math.floor(total / 7), r = total % 7;
+  for (let w = 1; w <= W; w++) {
+    for (let k = 1; k <= 7; k++) c.mark(from + 7 * (w - 1) + k, w % 2 ? 'band1' : 'band2');
+    c.badge(from + 7 * w, w + ' нед');
+    c.cap(`${nWeeks(w)} — по 7 дней`);
+    await c.wait(1000);
+  }
+  for (let k = 1; k <= r; k++) {
+    const x = from + 7 * W + k;
+    c.mark(x, 'rest'); c.badge(x, '+' + k);
+    c.cap(`${nWeeks(W)} и ещё ${nDays(k)} — до полной недели не хватает`);
+    await c.wait(500);
+  }
+}
+const NAMES = { v: 'Вася', p: 'Петя' };
+
+// ---------- типы вопросов ----------
+const TYPES = {
+  weekday: {
+    name: 'Какой день недели', kind: 'choice', today: true,
+    gen() { const b = base(); let t; do { t = ri(b.lo, b.hi); } while (t === b.T); return { ...b, t }; },
+    text: p => `Какой день недели ${p.t < p.T ? 'был' : 'будет'} ${fmtD(p.t)}?`,
+    choices: () => WD.map((w, i) => [String(i), cap1(w)]),
+    answer: p => String(wd(p.t)),
+    given: p => [[p.t]],
+    async explain(c, p) {
+      c.cap(`Находим ${fmtD(p.t)} в календаре`); c.mark(p.t, 'hl'); await c.wait(1300);
+      const t = ymd(p.t); c.hlCol(t.y, t.m, wd(p.t));
+      c.cap(`Смотрим вверх по столбцу: «${WD_SHORT[wd(p.t)]}» — это ${WD[wd(p.t)]}`); await c.wait(1600);
+    }
+  },
+  daysBetween: {
+    name: 'Сколько дней между датами', kind: 'number', unit: 'дн.',
+    gen() { const b = base(); const d1 = ri(b.lo, b.hi - 4); const d2 = d1 + ri(3, Math.min(40, b.hi - d1)); return { ...b, d1, d2 }; },
+    text: p => `Сколько дней пройдёт с ${fmtD(p.d1)} до ${fmtD(p.d2)}?`,
+    answer: p => p.d2 - p.d1,
+    given: p => [[p.d1, 'от'], [p.d2, 'до']],
+    async explain(c, p) {
+      c.cap(`Начинаем с ${fmtD(p.d1)} и считаем каждый следующий день`); await c.wait(1300);
+      await countDays(c, p.d1, p.d2 - p.d1, 1, k => `+${nDays(k)}`);
+    }
+  },
+  fullWeeks: {
+    name: 'Сколько полных недель между датами', kind: 'number', unit: 'нед.',
+    gen() { const b = base(); const d1 = ri(b.lo, b.hi - 9); const d2 = d1 + ri(8, Math.min(60, b.hi - d1)); return { ...b, d1, d2 }; },
+    text: p => `Сколько полных недель между ${fmtD(p.d1)} и ${fmtD(p.d2)}?`,
+    answer: p => Math.floor((p.d2 - p.d1) / 7),
+    given: p => [[p.d1, 'от'], [p.d2, 'до']],
+    async explain(c, p) {
+      c.cap('Отсчитываем от первой даты по 7 дней'); await c.wait(1200);
+      await weekBands(c, p.d1, p.d2 - p.d1);
+    }
+  },
+  monthWeeks: {
+    name: 'Какой месяц N недель назад / вперёд', kind: 'choice', today: true,
+    gen() {
+      const b = base(); const dir = Math.random() < .5 ? -1 : 1;
+      const ok = []; for (let n = 1; n <= 8; n++) { const x = b.T + dir * 7 * n; if (x >= b.lo && x <= b.hi) ok.push(n); }
+      if (!ok.length) return null;
+      return { ...b, dir, n: pick(ok) };
+    },
+    text: p => p.dir < 0 ? `Какой месяц был ${nWeeksAcc(p.n)} назад?` : `Какой месяц будет через ${nWeeksAcc(p.n)}?`,
+    choices: p => visMonths(p.view).map(mo => [`${mo.y}-${mo.m}`, monthLabel(mo, p.view)]),
+    answer: p => { const t = ymd(p.T + p.dir * 7 * p.n); return `${t.y}-${t.m}`; },
+    given: () => [],
+    async explain(c, p) {
+      c.cap(`Шагаем от сегодняшнего дня ${p.dir < 0 ? 'назад' : 'вперёд'} по 7 дней`); await c.wait(1200);
+      for (let k = 1; k <= p.n; k++) {
+        const x = p.T + p.dir * 7 * k; c.mark(x, 'step'); c.badge(x, (p.dir < 0 ? '−' : '+') + k + ' нед');
+        c.cap(`${p.dir < 0 ? '−' : '+'}${nWeeks(k)}: ${fmtD(x)}`); await c.wait(850);
+      }
+      const t = ymd(p.T + p.dir * 7 * p.n); c.hlMonth(t.y, t.m);
+      c.cap(`Попали в ${MN_PREP[t.m]} — это ${MN_NOM[t.m]}`); await c.wait(1200);
+    }
+  },
+  weekends: {
+    name: 'Сколько выходных в месяце', kind: 'number', unit: 'дн.',
+    gen() { const b = base(); return { ...b, mo: pick(visMonths(b.view)) }; },
+    text: p => `Сколько выходных дней (суббот и воскресений) в ${MN_PREP[p.mo.m]} ${p.mo.y} года?`,
+    answer: p => monthDays(p.mo.y, p.mo.m).filter(x => wd(x) >= 5).length,
+    given: () => [],
+    async explain(c, p) {
+      c.hlMonth(p.mo.y, p.mo.m); c.hlCol(p.mo.y, p.mo.m, 5, true); c.hlCol(p.mo.y, p.mo.m, 6, true);
+      c.cap('Выходные — столбцы «Сб» и «Вс». Считаем по порядку'); await c.wait(1300);
+      let k = 0;
+      for (const x of monthDays(p.mo.y, p.mo.m)) if (wd(x) >= 5) {
+        k++; c.mark(x, 'step'); c.badge(x, k); c.cap(`${k}-й выходной: ${fmtD(x)}`); await c.wait(380);
+      }
+    }
+  },
+  birthOlder: {
+    name: 'Кто старше', kind: 'choice',
+    gen() {
+      const y = ri(2012, 2019), m = ri(0, 9); const view = { y, m }; const [lo, hi] = range(view);
+      const a = ri(lo, hi); const b = Math.random() < .1 ? a : ri(lo, hi);
+      return { view, lo, hi, a, b };
+    },
+    text: p => `Вася родился ${fmtD(p.a)}, а Петя — ${fmtD(p.b)} того же года. Кто старше?`,
+    choices: () => [['v', 'Вася'], ['p', 'Петя'], ['s', 'Одного возраста']],
+    answer: p => p.a < p.b ? 'v' : p.a > p.b ? 'p' : 's',
+    given: p => p.a === p.b ? [[p.a, 'В П']] : [[p.a, 'В'], [p.b, 'П']],
+    async explain(c, p) {
+      c.cap('Старше тот, кто родился раньше'); await c.wait(1400);
+      if (p.a === p.b) { c.mark(p.a, 'step'); c.cap('Они родились в один день — одного возраста'); await c.wait(1300); return; }
+      const first = Math.min(p.a, p.b), who = p.a < p.b ? 'Вася' : 'Петя';
+      c.mark(first, 'step'); c.cap(`Раньше в календаре — ${fmtD(first)}. Значит, старше ${who}`); await c.wait(1500);
+    }
+  },
+  birthNext: {
+    name: 'Кто раньше празднует день рождения', kind: 'choice', today: true,
+    gen() {
+      const b = base();
+      const okDay = x => x !== b.T && !(ymd(x).m === 1 && ymd(x).d === 29);
+      let b1, b2; do { b1 = ri(b.lo, b.hi); } while (!okDay(b1));
+      if (Math.random() < .08) b2 = b1; else do { b2 = ri(b.lo, b.hi); } while (!okDay(b2) || b2 === b1);
+      return { ...b, b1, b2 };
+    },
+    text: p => `У Васи день рождения ${fmtD(p.b1)}, у Пети — ${fmtD(p.b2)}. Кто раньше будет праздновать день рождения?`,
+    choices: () => [['v', 'Вася'], ['p', 'Петя'], ['s', 'В один день']],
+    answer: p => { const n1 = nextOcc(p.b1, p.T), n2 = nextOcc(p.b2, p.T); return n1 < n2 ? 'v' : n1 > n2 ? 'p' : 's'; },
+    given: p => p.b1 === p.b2 ? [[p.b1, 'В П']] : [[p.b1, 'В'], [p.b2, 'П']],
+    async explain(c, p) {
+      c.cap(`Сегодня ${fmtD(p.T)}. Смотрим, чей день рождения ещё впереди`); await c.wait(1500);
+      if (p.b1 === p.b2) { c.mark(p.b1, 'step'); c.cap('Дни рождения в один день — празднуют одновременно'); await c.wait(1300); return; }
+      for (const [x, k] of [[p.b1, 'v'], [p.b2, 'p']]) {
+        if (x < p.T) { c.mark(x, 'skip'); c.cap(`${NAMES[k]}: ${fmtD(x)} уже прошло — следующий день рождения нескоро, почти через год`); }
+        else { c.mark(x, 'step'); c.cap(`${NAMES[k]}: ${fmtD(x)} — ещё впереди`); }
+        await c.wait(1700);
+      }
+      const n1 = nextOcc(p.b1, p.T), n2 = nextOcc(p.b2, p.T);
+      if (p.b1 < p.T && p.b2 < p.T) c.cap(`Оба дня рождения уже прошли. В следующем году первым будет тот, у кого дата раньше — ${n1 < n2 ? 'Вася' : 'Петя'}`);
+      else c.cap(`Первым празднует ${n1 < n2 ? 'Вася' : 'Петя'}`);
+      await c.wait(1400);
+    }
+  },
+  daysAfter: {
+    name: 'Какое число будет через N дней', kind: 'date', today: true,
+    gen() { const b = base(); const max = Math.min(40, b.hi - b.T); if (max < 3) return null; return { ...b, n: ri(3, max) }; },
+    text: p => `Какое число будет через ${nDays(p.n)}?`,
+    answer: p => p.T + p.n, given: () => [],
+    async explain(c, p) { c.cap('Считаем дни вперёд от сегодняшнего'); await c.wait(1100); await countDays(c, p.T, p.n, 1, k => `+${nDays(k)}`); }
+  },
+  daysBefore: {
+    name: 'Какое число было N дней назад', kind: 'date', today: true,
+    gen() { const b = base(); const max = Math.min(40, b.T - b.lo); if (max < 3) return null; return { ...b, n: ri(3, max) }; },
+    text: p => `Какое число было ${nDays(p.n)} назад?`,
+    answer: p => p.T - p.n, given: () => [],
+    async explain(c, p) { c.cap('Считаем дни назад от сегодняшнего'); await c.wait(1100); await countDays(c, p.T, p.n, -1, k => `−${nDays(k)}`); }
+  },
+  weekdayCount: {
+    name: 'Сколько понедельников (и др.) в месяце', kind: 'number', unit: '',
+    gen() { const b = base(); return { ...b, mo: pick(visMonths(b.view)), w: ri(0, 6) }; },
+    text: p => `Сколько ${WD_GENPL[p.w]} в ${MN_PREP[p.mo.m]} ${p.mo.y} года?`,
+    answer: p => monthDays(p.mo.y, p.mo.m).filter(x => wd(x) === p.w).length,
+    given: () => [],
+    async explain(c, p) {
+      c.hlMonth(p.mo.y, p.mo.m); c.hlCol(p.mo.y, p.mo.m, p.w, true);
+      c.cap(`Находим столбец «${WD_SHORT[p.w]}» и считаем числа в нём`); await c.wait(1300);
+      let k = 0;
+      for (const x of monthDays(p.mo.y, p.mo.m)) if (wd(x) === p.w) { k++; c.mark(x, 'step'); c.badge(x, k); c.cap(`${k}: ${fmtD(x)}`); await c.wait(550); }
+    }
+  },
+  firstNext: {
+    name: 'День недели 1-го числа следующего месяца', kind: 'choice',
+    gen() { const y = ri(2025, 2027), m = ri(0, 11); const cur = { y, m }; const view = addM(cur, -2); const [lo, hi] = range(view); return { view, lo, hi, cur }; },
+    text: p => { const nx = addM(p.cur, 1); return `Какой день недели будет 1 ${MN_GEN[nx.m]}${nx.y !== p.cur.y ? ' ' + nx.y : ''}? ${cap1(MN_GEN[nx.m]).replace(/я$/, 'я')}`.replace(/ \S+$/, '') + ` (${MN_NOM[nx.m]} на экране не показан)`; },
+    choices: () => WD.map((w, i) => [String(i), cap1(w)]),
+    answer: p => { const nx = addM(p.cur, 1); return String(wd(dn(nx.y, nx.m, 1))); },
+    given: () => [],
+    async explain(c, p) {
+      const last = dn(p.cur.y, p.cur.m, dim(p.cur.y, p.cur.m)); const nx = addM(p.cur, 1); const first = last + 1;
+      c.mark(last, 'hl'); c.hlCol(p.cur.y, p.cur.m, wd(last));
+      c.cap(`Последний день ${MN_GEN[p.cur.m]} — ${fmtD(last)}, это ${WD[wd(last)]}`); await c.wait(1800);
+      c.cap('Следующий день — уже 1 число нового месяца'); await c.wait(1100);
+      c.setView(addM(p.view, 1));
+      c.mark(last, 'hl'); c.mark(first, 'step'); c.badge(first, '+1'); c.hlCol(nx.y, nx.m, wd(first));
+      c.cap(`1 ${MN_GEN[nx.m]} — ${WD[wd(first)]}`); await c.wait(1400);
+    }
+  },
+  nearest: {
+    name: 'Ближайший день недели после даты', kind: 'date',
+    gen() { const b = base(); const x = ri(b.lo, b.hi - 7); return { ...b, x, w: ri(0, 6) }; },
+    text: p => `Какое число будет в ${WD_NEAR[p.w]} после ${fmtD(p.x)}?`,
+    answer: p => { let k = 1; while (wd(p.x + k) !== p.w) k++; return p.x + k; },
+    given: p => [[p.x]],
+    async explain(c, p) {
+      c.cap(`${cap1(fmtD(p.x))} — ${WD[wd(p.x)]}. Идём вперёд по дням до столбца «${WD_SHORT[p.w]}»`); await c.wait(1700);
+      let k = 1; while (true) { const x = p.x + k; c.mark(x, 'step'); c.badge(x, '+' + k); c.cap(`${fmtD(x)} — ${WD[wd(x)]}`); await c.wait(600); if (wd(x) === p.w) break; k++; }
+    }
+  },
+  nth: {
+    name: 'Третий вторник месяца и т. п.', kind: 'date',
+    gen() { const b = base(); return { ...b, mo: pick(visMonths(b.view)), w: ri(0, 6), n: ri(0, 4) }; },
+    text: p => { const g = WD_G[p.w]; const o = p.n === 4 ? LAST[g] : ORD[g][p.n];
+      return `Какое число — ${o} ${WD[p.w]} ${MN_GEN[p.mo.m]} ${p.mo.y} года?`; },
+    answer: p => { const a = monthDays(p.mo.y, p.mo.m).filter(x => wd(x) === p.w); return p.n === 4 ? a[a.length - 1] : a[p.n]; },
+    given: () => [],
+    async explain(c, p) {
+      c.hlMonth(p.mo.y, p.mo.m); c.hlCol(p.mo.y, p.mo.m, p.w, true);
+      c.cap(`Находим столбец «${WD_SHORT[p.w]}» в ${MN_PREP[p.mo.m]} и считаем сверху вниз`); await c.wait(1400);
+      const a = monthDays(p.mo.y, p.mo.m).filter(x => wd(x) === p.w); const stop = p.n === 4 ? a.length - 1 : p.n;
+      for (let i = 0; i <= stop; i++) { c.mark(a[i], 'step'); c.badge(a[i], i + 1); c.cap(`${i + 1}-й: ${fmtD(a[i])}`); await c.wait(650); }
+      if (p.n === 4) { c.cap(`Ниже в столбце чисел нет — ${fmtD(a[stop])} последний`); await c.wait(1200); }
+    }
+  },
+  workdays: {
+    name: 'Рабочие дни между датами', kind: 'number', unit: 'дн.',
+    gen() { const b = base(); const d1 = ri(b.lo, b.hi - 6); const d2 = d1 + ri(5, Math.min(30, b.hi - d1)); return { ...b, d1, d2 }; },
+    text: p => `Сколько рабочих дней (с понедельника по пятницу) с ${fmtD(p.d1)} по ${fmtD(p.d2)} включительно?`,
+    answer: p => { let k = 0; for (let x = p.d1; x <= p.d2; x++) if (wd(x) < 5) k++; return k; },
+    given: p => [[p.d1, 'с'], [p.d2, 'по']],
+    async explain(c, p) {
+      c.cap('Идём по дням: будни считаем, субботы и воскресенья пропускаем'); await c.wait(1400);
+      let k = 0; const sd = c.sd(p.d2 - p.d1 + 1);
+      for (let x = p.d1; x <= p.d2; x++) {
+        if (wd(x) < 5) { k++; c.mark(x, 'step'); c.badge(x, k); c.cap(`Рабочих дней: ${k}`); }
+        else { c.mark(x, 'skip'); c.cap(`${fmtD(x)} — выходной, пропускаем`); }
+        await c.wait(sd + 60);
+      }
+    }
+  },
+  holidays: {
+    name: 'Каникулы', kind: 'date',
+    gen() {
+      const b = base(); const s = ri(b.lo, b.hi - 20); const n = ri(5, 16); const back = Math.random() < .5;
+      return { ...b, s, n, back };
+    },
+    text: p => `Каникулы начинаются ${fmtD(p.s)} и длятся ${nDays(p.n)}. ` + (p.back
+      ? 'Какого числа снова в школу? (В субботу и воскресенье уроков нет.)'
+      : 'Какой последний день каникул?'),
+    answer: p => { const last = p.s + p.n - 1; if (!p.back) return last; let x = last + 1; while (wd(x) >= 5) x++; return x; },
+    given: p => [[p.s, 'старт']],
+    async explain(c, p) {
+      c.cap(`Первый день каникул — ${fmtD(p.s)}. Считаем его как день 1`); await c.wait(1500);
+      const sd = c.sd(p.n);
+      for (let k = 1; k <= p.n; k++) { const x = p.s + k - 1; c.mark(x, 'step'); c.badge(x, k); c.cap(`День каникул ${k}`); await c.wait(sd + 60); }
+      const last = p.s + p.n - 1;
+      c.cap(`Последний день каникул — ${fmtDW(last)}`); await c.wait(1400);
+      if (p.back) {
+        let x = last + 1;
+        while (wd(x) >= 5) { c.mark(x, 'skip'); c.badge(x, 'вых'); c.cap(`${fmtD(x)} — ${WD[wd(x)]}, уроков нет`); await c.wait(1100); x++; }
+        c.cap(`В школу — ${fmtDW(x)}`); await c.wait(1000);
+      }
+    }
+  },
+  daysLeft: {
+    name: 'Сколько дней до конца месяца', kind: 'number', unit: 'дн.', today: true,
+    gen() { const b = base(); const t = ymd(b.T); if (t.d >= dim(t.y, t.m)) return null; return b; },
+    text: () => 'Сколько дней осталось до конца месяца, не считая сегодняшнего?',
+    answer: p => { const t = ymd(p.T); return dim(t.y, t.m) - t.d; },
+    given: () => [],
+    async explain(c, p) {
+      const t = ymd(p.T); c.cap(`Сегодняшний день не считаем. Считаем дни до ${dim(t.y, t.m)} ${MN_GEN[t.m]}`); await c.wait(1400);
+      await countDays(c, p.T, dim(t.y, t.m) - t.d, 1, k => `Осталось дней: ${k}`);
+    }
+  },
+  lessons: {
+    name: 'Занятия по дням недели', kind: 'number', unit: 'занятий',
+    gen() {
+      const b = base(); const w1 = ri(0, 5); let ws = [w1];
+      if (Math.random() < .55) { let w2; do { w2 = ri(0, 5); } while (w2 === w1); ws = [w1, w2].sort((a, b) => a - b); }
+      return { ...b, mo: pick(visMonths(b.view)), ws };
+    },
+    text: p => `Кружок проходит по ${p.ws.map(w => WD_DATPL[w]).join(' и ')}. Сколько занятий будет в ${MN_PREP[p.mo.m]} ${p.mo.y} года?`,
+    answer: p => monthDays(p.mo.y, p.mo.m).filter(x => p.ws.includes(wd(x))).length,
+    given: () => [],
+    async explain(c, p) {
+      c.hlMonth(p.mo.y, p.mo.m); p.ws.forEach(w => c.hlCol(p.mo.y, p.mo.m, w, true));
+      c.cap(`Смотрим столбцы ${p.ws.map(w => '«' + WD_SHORT[w] + '»').join(' и ')} и считаем по порядку`); await c.wait(1400);
+      let k = 0;
+      for (const x of monthDays(p.mo.y, p.mo.m)) if (p.ws.includes(wd(x))) { k++; c.mark(x, 'step'); c.badge(x, k); c.cap(`Занятие ${k}: ${fmtD(x)}`); await c.wait(450); }
+    }
+  },
+  weeksAndDays: {
+    name: 'Через N недель и M дней', kind: 'date', today: true,
+    gen() {
+      const b = base(); const room = b.hi - b.T; if (room < 8) return null;
+      const w = ri(1, Math.min(5, Math.floor((room - 1) / 7))); const d = ri(1, Math.min(6, room - 7 * w));
+      return { ...b, w, d };
+    },
+    text: p => `Какое число будет через ${nWeeksAcc(p.w)} и ${nDays(p.d)}?`,
+    answer: p => p.T + 7 * p.w + p.d, given: () => [],
+    async explain(c, p) {
+      c.cap('Сначала прыгаем по неделям: неделя — это 7 дней, тот же день недели'); await c.wait(1500);
+      for (let k = 1; k <= p.w; k++) { const x = p.T + 7 * k; c.mark(x, 'band2'); c.badge(x, '+' + k + ' нед'); c.cap(`+${nWeeks(k)}: ${fmtD(x)}`); await c.wait(1000); }
+      const s = p.T + 7 * p.w;
+      for (let k = 1; k <= p.d; k++) { const x = s + k; c.mark(x, 'step'); c.badge(x, '+' + k); c.cap(`и ещё +${nDays(k)}`); await c.wait(550); }
+    }
+  },
+  fullWeeksDays: {
+    name: 'Полные недели и дни до даты', kind: 'wd', today: true,
+    gen() { const b = base(); const room = b.hi - b.T; if (room < 9) return null; return { ...b, x: b.T + ri(8, Math.min(55, room)) }; },
+    text: p => `Сколько полных недель и ещё дней пройдёт до ${fmtD(p.x)}?`,
+    answer: p => [Math.floor((p.x - p.T) / 7), (p.x - p.T) % 7],
+    given: p => [[p.x]],
+    async explain(c, p) {
+      c.cap('Отсчитываем от сегодняшнего дня по 7 дней'); await c.wait(1200);
+      await weekBands(c, p.T, p.x - p.T);
+    }
+  },
+  midpoint: {
+    name: 'Дата посередине', kind: 'date',
+    gen() { const b = base(); const d1 = ri(b.lo, b.hi - 5); const maxH = Math.min(20, Math.floor((b.hi - d1) / 2)); const h = ri(2, maxH); return { ...b, d1, d2: d1 + 2 * h }; },
+    text: p => `Какая дата ровно посередине между ${fmtD(p.d1)} и ${fmtD(p.d2)}?`,
+    answer: p => (p.d1 + p.d2) / 2,
+    given: p => [[p.d1], [p.d2]],
+    async explain(c, p) {
+      c.cap('Шагаем навстречу с двух сторон по одному дню'); await c.wait(1300);
+      const h = (p.d2 - p.d1) / 2; const sd = c.sd(h) + 150;
+      for (let k = 1; k <= h; k++) {
+        const a = p.d1 + k, b = p.d2 - k;
+        c.mark(a, 'step'); c.badge(a, k); if (b !== a) { c.mark(b, 'step'); c.badge(b, k); }
+        c.cap(k < h ? `Шаг ${k}` : `Встретились на ${fmtD(a)} — по ${nDays(h)} с каждой стороны`);
+        await c.wait(sd);
+      }
+    }
+  }
+};
+function nextOcc(b, T) { const t = ymd(b), ty = ymd(T).y; let c = dn(ty, t.m, t.d); if (c < T) c = dn(ty + 1, t.m, t.d); return c; }
+// исправляем текст для firstNext (простая версия)
+TYPES.firstNext.text = p => { const nx = addM(p.cur, 1);
+  return `Какой день недели будет 1 ${MN_GEN[nx.m]}${nx.y !== p.cur.y ? ' ' + nx.y + ' года' : ''}? ${cap1(MN_NOM[nx.m])} на экране не показан — найди по последнему дню ${MN_GEN[p.cur.m]}.`; };
+const TYPE_IDS = Object.keys(TYPES);
+
+// ---------- элементы ----------
+const el = {
+  type: $('type'), todayLine: $('todayLine'), question: $('question'), answerBox: $('answerBox'),
+  caption: $('caption'), countdown: $('countdown'), back: $('back'), answer: $('answer'), fwd: $('fwd'),
+  dots: $('dots'), cal: $('cal'), scoreOk: $('scoreOk'), scoreTotal: $('scoreTotal')
+};
+el.type.innerHTML = '<option value="mixed">Вперемешку</option>' + TYPE_IDS.map(id => `<option value="${id}">${TYPES[id].name}</option>`).join('');
+
+// ---------- календарь ----------
+let cells = new Map(), heads = new Map(), titles = new Map();
+function setView(v) {
+  cells = new Map(); heads = new Map(); titles = new Map();
+  el.cal.innerHTML = '';
+  for (const mo of visMonths(v)) {
+    const box = document.createElement('div'); box.className = 'month';
+    const tt = document.createElement('div'); tt.className = 'mtitle'; tt.textContent = `${cap1(MN_NOM[mo.m])} ${mo.y}`;
+    box.appendChild(tt); titles.set(`${mo.y}-${mo.m}`, tt);
+    const g = document.createElement('div'); g.className = 'grid';
+    const hs = WD_SHORT.map((s, i) => { const h = document.createElement('div'); h.className = 'wdh' + (i >= 5 ? ' we' : ''); h.textContent = s; g.appendChild(h); return h; });
+    heads.set(`${mo.y}-${mo.m}`, hs);
+    const first = dn(mo.y, mo.m, 1);
+    for (let i = 0; i < wd(first); i++) { const e = document.createElement('div'); e.className = 'cell empty'; g.appendChild(e); }
+    for (let d = 1; d <= dim(mo.y, mo.m); d++) {
+      const x = first + d - 1; const c = document.createElement('div');
+      c.className = 'cell' + (wd(x) >= 5 ? ' we' : ''); c.dataset.dn = x;
+      c.innerHTML = `<span class="n">${d}</span><span class="b"></span>`;
+      g.appendChild(c); cells.set(x, c);
+    }
+    box.appendChild(g); el.cal.appendChild(box);
+  }
+}
+const mark = (x, cls) => { const c = cells.get(x); if (c) c.classList.add(cls); };
+const badge = (x, t) => { const c = cells.get(x); if (c) c.querySelector('.b').textContent = t; };
+function hlCol(y, m, w, headOnly) {
+  const hs = heads.get(`${y}-${m}`); if (hs) hs[w].classList.add('hl');
+  if (!headOnly) for (const x of monthDays(y, m)) if (wd(x) === w) mark(x, 'hl');
+}
+const hlMonth = (y, m) => { const t = titles.get(`${y}-${m}`); if (t) t.classList.add('hl'); };
+
+// ---------- состояние ----------
+const state = { tasks: [], idx: -1, auto: true, busy: false, timer: null, token: 0, ok: 0, total: 0 };
+const cur = () => state.tasks[state.idx];
+
+function makeTask(typeId) {
+  const id = typeId || (el.type.value === 'mixed' ? pick(TYPE_IDS) : el.type.value);
+  let p = null; for (let i = 0; i < 50 && !p; i++) p = TYPES[id].gen();
+  return { type: id, p, status: 'pending', user: null, counted: false };
+}
+function goNew() {
+  cancelCountdown();
+  state.tasks.push(makeTask());
+  while (state.tasks.length > MAX_TASKS) state.tasks.shift();
+  state.idx = state.tasks.length - 1; state.auto = true;
+  render();
+}
+
+// ---------- отрисовка ----------
+function setCaption(t, ok) { el.caption.textContent = t; el.caption.className = 'caption' + (ok ? ' ok' : ''); }
+function answerText(ty, p) {
+  const a = ty.answer(p);
+  if (ty.kind === 'date') return fmtDW(a);
+  if (ty.kind === 'choice') return ty.choices(p).find(c => c[0] === a)[1];
+  if (ty.kind === 'wd') return `${nWeeks(a[0])} и ${nDays(a[1])}`;
+  if (ty.unit === 'дн.') return nDays(a);
+  if (ty.unit === 'нед.') return nWeeks(a);
+  if (ty.unit === 'занятий') return `${a} ${pl(a, 'занятие', 'занятия', 'занятий')}`;
+  return String(a);
+}
+function applyStatic(t) {
+  const ty = TYPES[t.type], p = t.p;
+  if (ty.today) mark(p.T, 'today');
+  for (const [x, lab] of ty.given(p)) { mark(x, 'given'); if (lab) badge(x, lab); }
+}
+function buildAnswer(t) {
+  const ty = TYPES[t.type], p = t.p, locked = t.status !== 'pending';
+  const box = el.answerBox; box.innerHTML = '';
+  el.cal.classList.toggle('pickable', ty.kind === 'date' && !locked);
+  if (ty.kind === 'date') {
+    box.innerHTML = `<div class="hint">Нажми на нужную дату в календаре</div><div class="picked">Выбрано: <b>${t.user != null ? fmtD(t.user) : '—'}</b></div>`;
+  } else if (ty.kind === 'choice') {
+    const wrap = document.createElement('div'); wrap.className = 'choices';
+    for (const [v, lab] of ty.choices(p)) {
+      const b = document.createElement('button'); b.textContent = lab; b.dataset.v = v; b.disabled = locked;
+      if (t.user === v) b.classList.add('sel');
+      b.onclick = () => { t.user = v; wrap.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); };
+      wrap.appendChild(b);
+    }
+    box.appendChild(wrap);
+  } else if (ty.kind === 'number') {
+    box.innerHTML = `<div class="num"><input type="number" inputmode="numeric" min="0" id="inA"> <span>${ty.unit}</span></div>`;
+    const i = $('inA'); i.value = t.user ?? ''; i.disabled = locked;
+    i.oninput = () => { t.user = i.value; };
+    if (!locked) setTimeout(() => i.focus(), 0);
+  } else {
+    box.innerHTML = `<div class="num"><input type="number" inputmode="numeric" min="0" id="inW"> <span>нед.</span> <input type="number" inputmode="numeric" min="0" max="6" id="inD"> <span>дн.</span></div>`;
+    const w = $('inW'), d = $('inD'); const u = t.user || { w: '', d: '' };
+    w.value = u.w; d.value = u.d; w.disabled = d.disabled = locked;
+    const upd = () => { t.user = { w: w.value, d: d.value }; }; w.oninput = upd; d.oninput = upd;
+    if (!locked) setTimeout(() => w.focus(), 0);
+  }
+  box.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') onAnswer(); }));
+}
+function showResult(t, ok) {
+  const ty = TYPES[t.type], a = ty.answer(t.p);
+  if (ty.kind === 'date') {
+    if (!ok && t.user != null) mark(t.user, 'bad');
+    mark(a, 'ok');
+  } else if (ty.kind === 'choice') {
+    el.answerBox.querySelectorAll('button').forEach(b => {
+      if (b.dataset.v === a) b.classList.add('ok'); else if (b.dataset.v === t.user) b.classList.add('bad');
+    });
+  } else {
+    el.answerBox.querySelectorAll('input').forEach(i => i.classList.add(ok ? 'ok' : 'bad'));
+  }
+}
+
+function render(animating) {
+  const t = cur(), ty = TYPES[t.type], p = t.p;
+  setView(p.view);
+  document.body.dataset.status = t.status;
+  el.todayLine.style.display = ty.today ? '' : 'none';
+  if (ty.today) el.todayLine.innerHTML = `<span class="ring"></span>Сегодня: <b>${fmtD(p.T)} ${ymd(p.T).y}</b>, ${WD[wd(p.T)]}`;
+  el.question.textContent = ty.text(p);
+  buildAnswer(t);
+  applyStatic(t);
+  if (t.status === 'pending') {
+    if (ty.kind === 'date' && t.user != null) mark(t.user, 'pick');
+    setCaption('Ответь и нажми «Ответить»');
+  } else if (t.status === 'correct') {
+    showResult(t, true); setCaption('Верно! 🎉', true);
+  } else if (!animating) {
+    runExplain(t, true);
+  }
+  updateControls();
+}
+
+function updateControls() {
+  const t = cur(), last = state.tasks.length - 1;
+  el.back.disabled = state.idx <= 0;
+  el.fwd.disabled = state.idx === last && t.status === 'pending';
+  el.answer.textContent = t.status === 'pending' ? 'Ответить' : 'Ещё раз';
+  el.answer.disabled = state.busy;
+  el.scoreOk.textContent = state.ok; el.scoreTotal.textContent = state.total;
+  el.dots.innerHTML = '';
+  state.tasks.forEach((tk, i) => { const d = document.createElement('div'); d.className = 'dot ' + tk.status + (i === state.idx ? ' cur' : ''); el.dots.appendChild(d); });
+}
+
+// ---------- разбор ----------
+const ABORT = Symbol('abort');
+async function runExplain(t, instant) {
+  const token = ++state.token, ty = TYPES[t.type];
+  const ctx = {
+    cap: s => { if (!instant) setCaption(s); },
+    mark: (x, cls) => {
+      mark(x, cls);
+      const c = cells.get(x);
+      if (c && !instant) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+    badge, hlCol, hlMonth,
+    sd: n => Math.max(90, Math.min(420, 5000 / Math.max(1, n))),
+    wait: ms => new Promise((res, rej) => {
+      if (token !== state.token) return rej(ABORT);
+      if (instant) return res();
+      setTimeout(() => token === state.token ? res() : rej(ABORT), ms);
+    }),
+    setView: v => { setView(v); applyStatic(t); }
+  };
+  if (!instant) { state.busy = true; updateControls(); }
+  try {
+    await ty.explain(ctx, t.p);
+    if (token !== state.token) return false;
+  } catch (e) { if (e === ABORT) return false; throw e; }
+  showResult(t, false);
+  setCaption(`Правильный ответ: ${answerText(ty, t.p)}`);
+  if (!instant) { state.busy = false; updateControls(); }
+  return true;
+}
+function cancelAnim() { state.token++; state.busy = false; }
+
+// ---------- автопереход ----------
+function cancelCountdown() { clearTimeout(state.timer); state.timer = null; el.countdown.textContent = ''; }
+function startCountdown() {
+  let n = 3;
+  const tick = () => {
+    if (n === 0) { el.countdown.textContent = ''; goNew(); return; }
+    el.countdown.textContent = `Новая задача через ${n}…`; n--; state.timer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+
+// ---------- проверка ----------
+function check(t) {
+  const ty = TYPES[t.type], a = ty.answer(t.p), u = t.user;
+  if (ty.kind === 'wd') return u && u.w !== '' && u.d !== '' && +u.w === a[0] && +u.d === a[1];
+  if (ty.kind === 'number') return u !== null && u !== '' && parseInt(u, 10) === a;
+  return u === a;
+}
+function hasAnswer(t) {
+  const ty = TYPES[t.type], u = t.user;
+  if (ty.kind === 'wd') return u && u.w !== '' && u.d !== '';
+  return u !== null && u !== '';
+}
+async function onAnswer() {
+  const t = cur(); if (state.busy) return;
+  if (t.status !== 'pending') { cancelCountdown(); cancelAnim(); t.status = 'pending'; render(); return; }
+  if (!hasAnswer(t)) { setCaption('Сначала выбери или впиши ответ'); return; }
+  const ok = check(t);
+  if (!t.counted) { t.counted = true; state.total++; if (ok) state.ok++; }
+  t.status = ok ? 'correct' : 'wrong';
+  const isNewest = state.idx === state.tasks.length - 1;
+  cancelAnim(); render(!ok);
+  if (!ok) { const done = await runExplain(t, false); if (!done) return; }
+  if (isNewest && state.auto && cur() === t) startCountdown();
+}
+
+// ---------- события ----------
+el.answer.addEventListener('click', onAnswer);
+el.back.addEventListener('click', () => {
+  if (state.idx <= 0) return; cancelCountdown(); cancelAnim(); state.auto = false; state.idx--; render();
+});
+el.fwd.addEventListener('click', () => {
+  cancelCountdown(); cancelAnim(); state.auto = true;
+  if (state.idx < state.tasks.length - 1) { state.idx++; render(); }
+  else if (cur().status !== 'pending') goNew();
+});
+el.type.addEventListener('change', () => {
+  cancelCountdown(); cancelAnim();
+  const t = cur();
+  if (t.status === 'pending' && state.idx === state.tasks.length - 1) { state.tasks[state.idx] = makeTask(); state.auto = true; render(); }
+  else goNew();
+});
+el.cal.addEventListener('click', e => {
+  const c = e.target.closest('.cell'); const t = cur();
+  if (!c || c.classList.contains('empty') || !t || t.status !== 'pending' || state.busy || TYPES[t.type].kind !== 'date') return;
+  t.user = +c.dataset.dn;
+  el.cal.querySelectorAll('.cell.pick').forEach(x => x.classList.remove('pick'));
+  c.classList.add('pick');
+  el.answerBox.querySelector('.picked b').textContent = fmtD(t.user);
+});
+
+// для проверки из консоли
+window.__cal = { TYPES, state, check, ymd, fmtD };
+goNew();
+})();
+</script>
+</body>
+</html>
