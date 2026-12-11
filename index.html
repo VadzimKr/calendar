@@ -315,7 +315,12 @@ const TYPES = {
       if (Math.random() < .08) b2 = b1; else do { b2 = ri(b.lo, b.hi); } while (!okDay(b2) || b2 === b1);
       return { ...b, b1, b2 };
     },
-    text: p => `У Васи день рождения ${fmtD(p.b1)}, у Пети — ${fmtD(p.b2)}. Кто раньше будет праздновать день рождения?`,
+    text: p => `У Васи день рождения ${fmtD(p.b1)}, у Пети — ${fmtD(p.b2)}. Чей день рождения наступит раньше, если считать от сегодняшнего дня?`,
+    why: p => { const n1 = nextOcc(p.b1, p.T), n2 = nextOcc(p.b2, p.T);
+      if (p.b1 === p.b2) return 'Дни рождения в один день.';
+      const past = [[p.b1, 'Васи'], [p.b2, 'Пети']].filter(([x]) => x < p.T).map(([x, n]) => `у ${n} (${fmtD(x)}) уже прошёл`);
+      const first = n1 < n2 ? `Васи: ${fmtD(p.b1)}` : `Пети: ${fmtD(p.b2)}`;
+      return (past.length ? `В этом году день рождения ${past.join(', ')}. ` : '') + `Ближайший от сегодня — у ${first}.`; },
     choices: () => [['v', 'Вася'], ['p', 'Петя'], ['s', 'В один день']],
     answer: p => { const n1 = nextOcc(p.b1, p.T), n2 = nextOcc(p.b2, p.T); return n1 < n2 ? 'v' : n1 > n2 ? 'p' : 's'; },
     given: p => p.b1 === p.b2 ? [[p.b1, 'В П']] : [[p.b1, 'В'], [p.b2, 'П']],
@@ -643,7 +648,7 @@ function render(animating) {
   setView(p.view);
   document.body.dataset.status = t.status;
   el.todayLine.style.display = ty.today ? '' : 'none';
-  if (ty.today) el.todayLine.innerHTML = `<span class="ring"></span>Сегодня: <b>${fmtD(p.T)} ${ymd(p.T).y}</b>, ${WD[wd(p.T)]}`;
+  if (ty.today) el.todayLine.innerHTML = `<span class="ring"></span><span>Сегодня: <b>${fmtD(p.T)} ${ymd(p.T).y}</b>, ${WD[wd(p.T)]}</span>`;
   el.question.textContent = ty.text(p);
   buildAnswer(t);
   applyStatic(t);
@@ -695,7 +700,7 @@ async function runExplain(t, instant) {
     if (token !== state.token) return false;
   } catch (e) { if (e === ABORT) return false; throw e; }
   showResult(t, false);
-  setCaption(`Правильный ответ: ${answerText(ty, t.p)}`);
+  setCaption(`Правильный ответ: ${answerText(ty, t.p)}.` + (ty.why ? ' ' + ty.why(t.p) : ''));
   if (!instant) { state.busy = false; updateControls(); }
   return true;
 }
